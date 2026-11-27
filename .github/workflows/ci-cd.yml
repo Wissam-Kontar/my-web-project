@@ -11,11 +11,11 @@ permissions:
   packages: write
 
 jobs:
-  build-and-test:
+  build-test-deploy:
     runs-on: ubuntu-latest
 
     steps:
-      # a) Checkout source code
+      # a) Checkout source code from GitHub
       - name: Checkout Code
         uses: actions/checkout@v4
 
@@ -25,6 +25,7 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Install dependencies
       - name: Install Dependencies
         run: pip install -r requirements.txt
 
@@ -40,9 +41,27 @@ jobs:
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # Push image to GHCR
+      # Push Docker Image to GHCR
       - name: Push Docker Image
         run: |
           IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           docker tag my-web-app:latest $IMAGE_NAME:latest
           docker push $IMAGE_NAME:latest
+          echo "IMAGE_NAME=$IMAGE_NAME" >> $GITHUB_ENV
+
+      # d) Deploy container on test server
+      # Here the GitHub Actions Ubuntu runner is used as a temporary test server
+      - name: Deploy to Test Server
+        run: |
+          docker run -d \
+            --name my-web-app-test \
+            -p 5000:5000 \
+            my-web-app:latest
+
+          sleep 5
+          docker ps
+
+      # e) Send success notification
+      - name: Deployment Notification
+        if: success()
+        run: echo "SUCCESS: Deployment completed successfully!"
