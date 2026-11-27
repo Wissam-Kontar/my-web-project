@@ -1,56 +1,54 @@
 
-name: My Web Application CI/CD
+name: My Web Project CI/CD
 
+# تشغيل Pipeline عند رفع كود جديد إلى main
 on:
   push:
     branches:
       - main
-
-permissions:
-  contents: read
-  packages: write
+  workflow_dispatch:
 
 jobs:
-  build-test-deploy:
-    runs-on: ubuntu-latest
+  build-and-test:
+
+    # استخدام Windows Runner الذي أنشأناه
+    runs-on: [self-hosted, Windows, X64]
 
     steps:
+
+      # الخطوة 1: تحميل الكود من GitHub
       - name: Checkout Code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
+      # الخطوة 2: تشغيل اختبارات التطبيق
       - name: Install Dependencies
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install flask pytest
 
       - name: Run Unit Tests
-        run: python -m pytest
-
-      - name: Build Docker Image
-        run: docker build -t my-web-app:latest .
-
-      - name: Login to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-
-      - name: Push Docker Image
-        shell: bash
         run: |
-          IMAGE_NAME="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker tag my-web-app:latest "$IMAGE_NAME:latest"
-          docker push "$IMAGE_NAME:latest"
+          python -m pytest -v
 
+      # الخطوة 3: بناء Docker Image
+      - name: Build Docker Image
+        run: |
+          docker build -t my-web-app-test .
+
+      # الخطوة 4: النشر على خادم الاختبار
       - name: Deploy to Test Server
         run: |
-          docker run -d --name my-web-app-test -p 5000:5000 my-web-app:latest
-          sleep 5
-          docker ps
+          docker rm -f my-web-app-test 2>$null
+          docker run -d --name my-web-app-test -p 5000:5000 my-web-app-test
 
-      - name: Test Deployment
-        run: python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:5000').status)"
+      # الخطوة 5: التحقق من التطبيق
+      - name: Verify Deployment
+        run: |
+          Start-Sleep -Seconds 5
+          Invoke-WebRequest http://localhost:5000
 
+      # الخطوة 6: إشعار نجاح النشر
       - name: Deployment Notification
         if: success()
-        run: echo "SUCCESS - Deployment completed successfully!"
+        run: |
+          Write-Host "Deployment successful!"
