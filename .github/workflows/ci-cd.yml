@@ -1,7 +1,7 @@
 
 name: My Web Project CI/CD
 
-# تشغيل Pipeline عند رفع كود جديد إلى main
+# Start pipeline when code is pushed to main
 on:
   push:
     branches:
@@ -10,45 +10,60 @@ on:
 
 jobs:
   build-and-test:
-
-    # استخدام Windows Runner الذي أنشأناه
     runs-on: [self-hosted, Windows, X64]
 
     steps:
 
-      # الخطوة 1: تحميل الكود من GitHub
+      # Step 1: Download project code
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # الخطوة 2: تشغيل اختبارات التطبيق
+      # Step 2: Install Python dependencies
       - name: Install Dependencies
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          pip install flask pytest
+          python -m pip install flask pytest
 
+      # Step 3: Run unit tests
       - name: Run Unit Tests
+        shell: pwsh
         run: |
           python -m pytest -v
 
-      # الخطوة 3: بناء Docker Image
+      # Step 4: Build Docker image
       - name: Build Docker Image
+        shell: pwsh
         run: |
           docker build -t my-web-app-test .
 
-      # الخطوة 4: النشر على خادم الاختبار
+      # Step 5: Deploy application
       - name: Deploy to Test Server
+        shell: pwsh
         run: |
           docker rm -f my-web-app-test 2>$null
           docker run -d --name my-web-app-test -p 5000:5000 my-web-app-test
 
-      # الخطوة 5: التحقق من التطبيق
+      # Step 6: Verify application
       - name: Verify Deployment
+        shell: pwsh
         run: |
           Start-Sleep -Seconds 5
-          Invoke-WebRequest http://localhost:5000
 
-      # الخطوة 6: إشعار نجاح النشر
+          $response = curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:5000/
+
+          Write-Host "HTTP Status: $response"
+
+          if ($response -ne "200") {
+            throw "Deployment verification failed"
+          }
+
+          Write-Host "Application is running successfully!"
+
+      # Step 7: Deployment notification
       - name: Deployment Notification
         if: success()
+        shell: pwsh
         run: |
           Write-Host "Deployment successful!"
+          Write-Host "Application: my-web-app-test"
+          Write-Host "Port: 5000"
