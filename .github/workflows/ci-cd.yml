@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # a) Checkout code
+      # a) Checkout code from GitHub
       - name: Checkout Code
         uses: actions/checkout@v4
 
@@ -29,11 +29,11 @@ jobs:
       - name: Install Dependencies
         run: python -m pip install -r requirements.txt
 
-      # Run unit tests
+      # Run Unit Tests
       - name: Run Unit Tests
         run: python -m pytest
 
-      # c) Build Docker image
+      # c) Build Docker Image
       - name: Build Docker Image
         run: docker build -t my-web-app:latest .
 
@@ -41,19 +41,25 @@ jobs:
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # Push Docker image
+      # Push Docker Image
       - name: Push Docker Image
-        run: docker tag my-web-app:latest ghcr.io/${{ github.repository }}:latest && docker push ghcr.io/${{ github.repository }}:latest
+        run: |
+          IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          docker tag my-web-app:latest "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:latest"
 
-      # d) Deploy to temporary test environment
+      # d) Deploy to Test Server
       - name: Deploy to Test Server
-        run: docker run -d --name my-web-app-test -p 5000:5000 my-web-app:latest
+        run: |
+          docker run -d --name my-web-app-test -p 5000:5000 my-web-app:latest
+          sleep 5
+          docker ps
 
-      # Check deployment
+      # Test Deployment
       - name: Test Deployment
         run: python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:5000').status)"
 
-      # e) Notification
+      # e) Send Notification
       - name: Deployment Notification
         if: success()
-        run: echo "SUCCESS - Deployment completed successfully!"
+        run: echo "SUCCESS: Web application deployed successfully!"
