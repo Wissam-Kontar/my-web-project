@@ -15,11 +15,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # a) Checkout source code from GitHub
+      # a) Checkout source code
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # b) Install Python
+      # b) Setup Python
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -41,23 +41,17 @@ jobs:
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # Push Docker Image to GHCR
+      # Push Docker Image
       - name: Push Docker Image
         run: |
           IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           docker tag my-web-app:latest $IMAGE_NAME:latest
           docker push $IMAGE_NAME:latest
-          echo "IMAGE_NAME=$IMAGE_NAME" >> $GITHUB_ENV
 
-      # d) Deploy container on test server
-      # Here the GitHub Actions Ubuntu runner is used as a temporary test server
+      # d) Deploy to Test Server (temporary GitHub runner)
       - name: Deploy to Test Server
         run: |
-          docker run -d \
-            --name my-web-app-test \
-            -p 5000:5000 \
-            my-web-app:latest
-
+          docker run -d --name my-web-app-test -p 5000:5000 my-web-app:latest
           sleep 5
           docker ps
 
