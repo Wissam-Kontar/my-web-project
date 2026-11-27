@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # a) Checkout source code
+      # a) Checkout code
       - name: Checkout Code
         uses: actions/checkout@v4
 
@@ -23,17 +23,17 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
 
       # Install dependencies
       - name: Install Dependencies
-        run: pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt
 
-      # Run Unit Tests
+      # Run unit tests
       - name: Run Unit Tests
-        run: pytest
+        run: python -m pytest
 
-      # c) Build Docker Image
+      # c) Build Docker image
       - name: Build Docker Image
         run: docker build -t my-web-app:latest .
 
@@ -41,21 +41,19 @@ jobs:
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # Push Docker Image
+      # Push Docker image
       - name: Push Docker Image
-        run: |
-          IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          docker tag my-web-app:latest $IMAGE_NAME:latest
-          docker push $IMAGE_NAME:latest
+        run: docker tag my-web-app:latest ghcr.io/${{ github.repository }}:latest && docker push ghcr.io/${{ github.repository }}:latest
 
-      # d) Deploy to Test Server (temporary GitHub runner)
+      # d) Deploy to temporary test environment
       - name: Deploy to Test Server
-        run: |
-          docker run -d --name my-web-app-test -p 5000:5000 my-web-app:latest
-          sleep 5
-          docker ps
+        run: docker run -d --name my-web-app-test -p 5000:5000 my-web-app:latest
 
-      # e) Send success notification
+      # Check deployment
+      - name: Test Deployment
+        run: python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:5000').status)"
+
+      # e) Notification
       - name: Deployment Notification
         if: success()
-        run: echo "SUCCESS: Deployment completed successfully!"
+        run: echo "SUCCESS - Deployment completed successfully!"
