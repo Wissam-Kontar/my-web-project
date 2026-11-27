@@ -1,54 +1,36 @@
 
-# CI/CD Pipeline using GitHub Actions
-
-name: Web Application CI/CD
+# CI/CD Pipeline for our Web Application
+name: My Web Application CI/CD
 
 # Start pipeline when code is pushed to main
 on:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
-  build-and-deploy:
+  build-and-test:
     runs-on: ubuntu-latest
 
     steps:
-
-      # a) Download the project code
+      # a) Download source code from GitHub
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # b) Install Python and run unit tests
-      - name: Run Unit Tests
+      # b) Install Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      # Install required libraries
       - name: Install Dependencies
         run: pip install -r requirements.txt
 
-      - name: Execute Tests
+      # Run unit tests using pytest
+      - name: Run Unit Tests
         run: pytest
 
-      # c) Build the Docker image
+      # c) Build Docker Image
       - name: Build Docker Image
-        run: docker build -t my-web-app .
-
-      # d) Deploy to the test server via SSH
-      - name: Deploy to Test Server
-        if: success()
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
-            docker pull my-web-app:latest
-            docker stop my-web-app || true
-            docker rm my-web-app || true
-            docker run -d --name my-web-app -p 80:5000 my-web-app:latest
-
-      # e) Send a success notification
-      - name: Deployment Notification
-        if: success()
-        run: echo "Deployment completed successfully!"
+        run: docker build -t my-web-app:latest .
