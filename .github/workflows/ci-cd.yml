@@ -1,7 +1,6 @@
 
 name: My Web Project CI/CD
 
-# Start pipeline when code is pushed to main
 on:
   push:
     branches:
@@ -14,40 +13,40 @@ jobs:
 
     steps:
 
-      # Step 1: Download project code
+      # 1. Download project code
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Step 2: Install Python dependencies
+      # 2. Install dependencies
       - name: Install Dependencies
-        shell: pwsh
+        shell: powershell
         run: |
           python -m pip install flask pytest
 
-      # Step 3: Run unit tests
+      # 3. Run unit tests
       - name: Run Unit Tests
-        shell: pwsh
+        shell: powershell
         run: |
           python -m pytest -v
 
-      # Step 4: Build Docker image
+      # 4. Build Docker image
       - name: Build Docker Image
-        shell: pwsh
+        shell: powershell
         run: |
           docker build -t my-web-app-test .
 
-      # Step 5: Deploy application
+      # 5. Deploy application
       - name: Deploy to Test Server
-        shell: pwsh
+        shell: powershell
         run: |
           docker rm -f my-web-app-test 2>$null
           docker run -d --name my-web-app-test -p 5000:5000 my-web-app-test
 
-      # Step 6: Verify application
+      # 6. Verify deployment
       - name: Verify Deployment
-        shell: pwsh
+        shell: powershell
         run: |
-          Start-Sleep -Seconds 5
+          Start-Sleep -Seconds 10
 
           $response = curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:5000/
 
@@ -59,10 +58,10 @@ jobs:
 
           Write-Host "Application is running successfully!"
 
-      # Step 7: Deployment notification
+      # 7. Deployment notification
       - name: Deployment Notification
         if: success()
-        shell: pwsh
+        shell: powershell
         run: |
           Write-Host "Deployment successful!"
           Write-Host "Application: my-web-app-test"
