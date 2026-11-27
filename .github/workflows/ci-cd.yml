@@ -1,19 +1,21 @@
 
-# CI/CD Pipeline for our Web Application
 name: My Web Application CI/CD
 
-# Start pipeline when code is pushed to main
 on:
   push:
     branches:
       - main
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
 
     steps:
-      # a) Download source code from GitHub
+      # a) Checkout source code
       - name: Checkout Code
         uses: actions/checkout@v4
 
@@ -23,14 +25,24 @@ jobs:
         with:
           python-version: '3.12'
 
-      # Install required libraries
       - name: Install Dependencies
         run: pip install -r requirements.txt
 
-      # Run unit tests using pytest
+      # Run Unit Tests
       - name: Run Unit Tests
         run: pytest
 
       # c) Build Docker Image
       - name: Build Docker Image
         run: docker build -t my-web-app:latest .
+
+      # Login to GitHub Container Registry
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # Push image to GHCR
+      - name: Push Docker Image
+        run: |
+          IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          docker tag my-web-app:latest $IMAGE_NAME:latest
+          docker push $IMAGE_NAME:latest
