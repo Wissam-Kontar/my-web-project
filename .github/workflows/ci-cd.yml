@@ -12,44 +12,58 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
 
     steps:
-
-      # 1. Download project code
+      # 1. Checkout Code
       - name: Checkout Code
         uses: actions/checkout@v5
 
-      # 2. Install dependencies
+      # 2. Install Dependencies
       - name: Install Dependencies
         shell: powershell
         run: |
           python -m pip install flask pytest
 
-      # 3. Run unit tests
+      # 3. Run Unit Tests
       - name: Run Unit Tests
         shell: powershell
         run: |
           python -m pytest -v
 
-      # 4. Build Docker image
+      # 4. Login to Docker Hub
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # 5. Build Docker Image
       - name: Build Docker Image
         shell: powershell
         run: |
-          docker build -t my-web-app-test .
+          docker build `
+            -t my-web-app-test `
+            -t ${{ secrets.DOCKER_USERNAME }}/my-web-project:latest `
+            -t ${{ secrets.DOCKER_USERNAME }}/my-web-project:${{ github.sha }} .
 
-      # 5. Deploy application
+      # 6. Push Docker Image
+      - name: Push Docker Image
+        shell: powershell
+        run: |
+          docker push ${{ secrets.DOCKER_USERNAME }}/my-web-project:latest
+          docker push ${{ secrets.DOCKER_USERNAME }}/my-web-project:${{ github.sha }}
+
+      # 7. Deploy to Test Server
       - name: Deploy to Test Server
         shell: powershell
         run: |
           docker rm -f my-web-app-test 2>$null
           docker run -d --name my-web-app-test -p 5000:5000 my-web-app-test
 
-      # 6. Verify deployment
+      # 8. Verify Deployment
       - name: Verify Deployment
         shell: powershell
         run: |
           Start-Sleep -Seconds 10
-
           $response = curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:5000/
-
           Write-Host "HTTP Status: $response"
 
           if ($response -ne "200") {
@@ -58,7 +72,7 @@ jobs:
 
           Write-Host "Application is running successfully!"
 
-      # 7. Deployment notification
+      # 9. Deployment Notification
       - name: Deployment Notification
         if: success()
         shell: powershell
